@@ -25,7 +25,7 @@ risk-gate then counts the valid human approvals and sets a commit status named `
 1. Get an [OpenRouter](https://openrouter.ai) API key. Add it as the repository (or organization) secret `OPENROUTER_API_KEY`.
 2. Copy [`examples/risk-gate.yml`](examples/risk-gate.yml) to `.github/risk-gate.yml` on your default branch. Edit the tiers and rules.
 3. Copy [`examples/workflow.yml`](examples/workflow.yml) to `.github/workflows/risk-gate.yml`.
-4. Keep `mode: shadow` for one or two weeks. risk-gate then comments on each PR, but the status is always `success`. Read the comments and tune the tiers and rules.
+4. Keep `mode: shadow` for one or two weeks. risk-gate then reports on each PR, but the status is always `success`. Open **Details** on the `risk-gate` status to read the decision, and tune the tiers and rules.
 5. Set `mode: enforce`. In a branch ruleset, add `risk-gate` as a required status check and set the required approvals to 0. risk-gate now does the approval count. To cover all repositories, use an organization ruleset and an organization secret.
 
 ## How the tier is decided
@@ -40,7 +40,7 @@ On each new commit (or after a config change):
 
 If Jev fails (no key, HTTP error, refusal, file list too large), risk-gate fails closed: it uses `decider.on_error` (default: the highest tier).
 
-risk-gate stores the decision in a hidden marker in its PR comment. Review events reuse it and do not call Jev again. So the tier does not change between two reviews, and a PR costs one Jev call per commit.
+risk-gate writes nothing to the PR except its status. Each run (a new commit or a review) decides again: about US$0.0003 per run. The **Details** link of the status opens the workflow run, where the job summary explains the decision.
 
 ## Which approvals count
 
@@ -64,7 +64,7 @@ The full schema is in [`schema/risk-gate.schema.json`](schema/risk-gate.schema.j
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `enforce` | `shadow`: comment only, the status is always `success` |
+| `mode` | `enforce` | `shadow`: report only, the status is always `success` |
 | `tiers[]` | required | 2 to 10 tiers, lowest risk first: `name`, `description` (Jev reads it), `approvals` |
 | `rules[]` | `[]` | `paths`, `min_changed_lines`, `authors`, and the required `min_tier` |
 | `require_human_for_agent_prs` | `false` | `true`: a PR from a bot account needs at least 1 human approval |
@@ -83,7 +83,7 @@ Write the tier descriptions in English. Jev is most accurate in English.
 | `config-path` | `.github/risk-gate.yml` | Read from the base branch |
 | `github-token` | `${{ github.token }}` | Keep the default |
 
-Outputs: `tier`, `required-approvals`, `approvals`, `state`, `cached`.
+Outputs: `tier`, `required-approvals`, `approvals`, `state`.
 
 ## Security model and limits
 
@@ -91,9 +91,8 @@ Outputs: `tier`, `required-approvals`, `approvals`, `state`, `cached`.
 - **No PR code runs.** The workflow uses `pull_request_target`, so fork PRs also get the API key. risk-gate never checks out the PR. It reads the diff through the API.
 - **Prompt injection.** The diff can contain text that asks Jev for a low tier. Jev can only raise the tier above the rules, so put your sensitive paths in `rules`.
 - **Statuses from `GITHUB_TOKEN` are not tamper-proof.** In a same-repository PR, a new workflow file can also post `risk-gate: success` with `GITHUB_TOKEN`. The built-in rule makes such a PR critical, but it cannot stop that workflow from posting. For strict enforcement, post the status from a GitHub App and set that App as the required source of the check in the ruleset.
-- **Only comments by `github-actions[bot]` are read as a cached decision.** Other workflows that use `GITHUB_TOKEN` post as the same account.
 - **Fork PRs:** a review event on a fork PR gets a read-only token, so risk-gate cannot update the status. After the approvals, re-run the last risk-gate job of the PR.
-- **Jev gives no text.** The comment shows the tier probabilities, not an explanation.
+- **Jev gives no text.** The job summary shows the tier probabilities, not an explanation.
 
 ## Cost
 
@@ -113,4 +112,4 @@ npm run docs     # preview the docs site (needs uv) on http://localhost:8000
 
 The docs site lives in `docs/` and `zensical.toml`, and Read the Docs builds it with `.readthedocs.yaml`.
 
-`src/core/` has the pure logic (rules, Jev input, decision, approvals, comment). `src/jev.ts` calls the System One API. `src/github.ts` is the only file that calls GitHub. `src/run.ts` connects them.
+`src/core/` has the pure logic (rules, Jev input, decision, approvals, job summary). `src/jev.ts` calls the System One API. `src/github.ts` is the only file that calls GitHub. `src/run.ts` connects them.

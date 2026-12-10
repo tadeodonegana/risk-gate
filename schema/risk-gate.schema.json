@@ -4,7 +4,7 @@
   "properties": {
     "mode": {
       "default": "enforce",
-      "description": "shadow: comment only, the status is always success.",
+      "description": "shadow: report only, the status is always success.",
       "type": "string",
       "enum": [
         "enforce",
@@ -50,7 +50,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "description": "A label for the PR comment.",
+            "description": "A label for the job summary.",
             "type": "string",
             "minLength": 1
           },

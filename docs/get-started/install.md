@@ -44,7 +44,7 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
+  pull-requests: read
   statuses: write
 
 concurrency:
@@ -63,16 +63,16 @@ jobs:
 What each part does:
 
 `pull_request_target`
-:   Runs when a PR opens or gets a new commit. risk-gate decides the tier and writes the PR comment.
+:   Runs when a PR opens or gets a new commit.
 
 `pull_request_review`
-:   Runs when someone submits or dismisses a review. risk-gate reuses the decision and only counts the approvals again.
+:   Runs when someone submits or dismisses a review. Each run decides the tier, counts the approvals and sets the status.
 
 `permissions`
-:   `contents: read` reads the config file. `pull-requests: write` writes the PR comment. `statuses: write` sets the `risk-gate` status.
+:   `contents: read` reads the config file. `pull-requests: read` reads the diff and the reviews. `statuses: write` sets the `risk-gate` status.
 
 `concurrency`
-:   Runs one job at a time per PR, so two events cannot write the comment at the same time.
+:   Runs one job at a time per PR, so an older run cannot overwrite the status of a newer one.
 
 !!! warning "Put the workflow on the default branch first"
     `pull_request_target` uses the workflow file from the base branch, not from the PR. Merge the workflow and the config file into your default branch before you test with a pull request.

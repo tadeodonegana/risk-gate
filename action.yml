@@ -17,7 +17,7 @@ inputs:
     required: false
     default: .github/risk-gate.yml
   github-token:
-    description: Token for the GitHub API. Keep the default; the decision cache trusts only comments by github-actions[bot].
+    description: Token for the GitHub API. Keep the default.
     required: false
     default: ${{ github.token }}
 
@@ -30,8 +30,6 @@ outputs:
     description: The number of valid human approvals on the head commit.
   state:
     description: The risk-gate status (success or pending).
-  cached:
-    description: true when the decision came from the PR comment and Jev was not called.
 
 runs:
   using: node24

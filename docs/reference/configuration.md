@@ -8,7 +8,7 @@ The JSON Schema is at [`schema/risk-gate.schema.json`](https://github.com/tadeod
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `mode` | `enforce` or `shadow` | `enforce` | `shadow`: write the comment, but the status is always `success`. |
+| `mode` | `enforce` or `shadow` | `enforce` | `shadow`: report only, the status is always `success`. |
 | `tiers` | list | required | 2 to 10 tiers, lowest risk first. |
 | `rules` | list | `[]` | Deterministic rules that set a minimum tier. |
 | `require_human_for_agent_prs` | boolean | `false` | `true`: a PR from a bot account needs at least 1 human approval. |
@@ -26,7 +26,7 @@ The JSON Schema is at [`schema/risk-gate.schema.json`](https://github.com/tadeod
 
 | Key | Type | Description |
 |---|---|---|
-| `name` | string, optional | A label for the PR comment. Default: `rules[N]`. |
+| `name` | string, optional | A label for the job summary. Default: `rules[N]`. |
 | `paths` | list of globs, optional | Matches when one changed file (or its old name) matches one glob. |
 | `min_changed_lines` | integer, optional | Matches when additions plus deletions reach this value. |
 | `authors` | list of logins, optional | Matches when the PR author is in the list. Case does not matter; a leading `@` is allowed. |

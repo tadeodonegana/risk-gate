@@ -47,20 +47,21 @@ Then, on each new commit of a pull request:
 
 1. Your **rules** set a minimum tier. A PR that touches a migration is at least `high`.
 2. **Jev** reads the changed files and the diff, and gives a probability for each tier. risk-gate takes the most probable tier. Jev can raise the tier above your rules, but it can never lower it.
-3. risk-gate writes the decision in a PR comment and sets a commit status named `risk-gate`. The status stays `pending` until the PR has enough human approvals on its latest commit. Then it changes to `success`.
+3. risk-gate sets a commit status named `risk-gate`. It stays `pending` until the PR has enough human approvals on its latest commit. Then it changes to `success`. Its **Details** link explains the decision.
 
 Make `risk-gate` a required status check, and GitHub blocks the merge until the right number of people approved.
 
-<div class="rg-comment" markdown>
-<div class="rg-comment__head">github-actions[bot] commented</div>
-<div class="rg-comment__body" markdown>
+<div class="rg-summary" markdown>
+<div class="rg-summary__head">risk-gate · pending · high: 1/2 approvals · Details</div>
+<div class="rg-summary__body" markdown>
 
 #### Risk gate: `high` · 2 human approvals required
 
+**Status:** pending (high: 1/2 approvals)
+
 - Rule **migrations** matched `db/migrations/0042_add_index.sql`: min tier `high`.
 - Jev: `medium` (low 0.10 · medium 0.62 · high 0.28).
-
-The `risk-gate` status shows the approval count. Only approvals on the latest commit count.
+- Valid approvals on this commit: @alice.
 
 </div>
 </div>
@@ -105,7 +106,7 @@ The `risk-gate` status shows the approval count. Only approvals on the latest co
 
     ---
 
-    Comment on every PR without blocking anything. Tune your tiers and rules, then enforce.
+    Report on every PR without blocking anything. Tune your tiers and rules, then enforce.
 
     [Read more](get-started/enforce.md)
 

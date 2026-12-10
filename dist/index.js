@@ -53430,7 +53430,7 @@ var tierSchema = external_exports.strictObject({
   approvals: external_exports.int().min(0).max(10).describe("Human approvals that this tier needs.")
 });
 var ruleSchema = external_exports.strictObject({
-  name: external_exports.string().min(1).optional().describe("A label for the PR comment."),
+  name: external_exports.string().min(1).optional().describe("A label for the job summary."),
   paths: external_exports.array(external_exports.string().min(1)).min(1).optional().describe("Globs. This part matches when one changed file (or its old name) matches one glob."),
   min_changed_lines: external_exports.int().min(1).optional().describe("This part matches when additions + deletions >= this value."),
   authors: external_exports.array(external_exports.string().min(1)).min(1).optional().describe("This part matches when the PR author is in this list."),
@@ -53439,7 +53439,7 @@ var ruleSchema = external_exports.strictObject({
   message: "A rule needs paths, min_changed_lines or authors."
 });
 var configSchema = external_exports.strictObject({
-  mode: external_exports.enum(["enforce", "shadow"]).default("enforce").describe("shadow: comment only, the status is always success."),
+  mode: external_exports.enum(["enforce", "shadow"]).default("enforce").describe("shadow: report only, the status is always success."),
   tiers: external_exports.array(tierSchema).min(2).max(10).describe("Risk tiers, from the lowest to the highest risk."),
   rules: external_exports.array(ruleSchema).default([]),
   require_human_for_agent_prs: external_exports.boolean().default(false).describe("If true, a PR opened by a bot account (an agent) needs at least 1 human approval, also when its tier needs 0."),
@@ -53496,64 +53496,10 @@ ${external_exports.prettifyError(parsed.error)}`);
   };
 }
 
-// src/core/decide.ts
-var DECISION_VERSION = 1;
-var fmt = (n) => n.toFixed(2);
-function pickTier(probabilities) {
-  let best = 0;
-  probabilities.forEach((p, i) => {
-    if (p >= (probabilities[best] ?? 0)) best = i;
-  });
-  return best;
-}
-function decide({ cfg, rules, jev, author, authorIsBot, sha, omittedDiffs = 0 }) {
-  const names = cfg.tiers.map((t) => t.name);
-  const reasons = rules.hits.map(
-    (hit) => `Rule **${hit.label}** matched ${hit.evidence}: min tier \`${names[hit.minTier]}\`.`
-  );
-  const decision = { v: DECISION_VERSION, sha, configHash: cfg.hash, tier: 0, tierName: "", required: 0, reasons };
-  let tier = rules.floor;
-  if ("error" in jev) {
-    decision.error = jev.error;
-    tier = Math.max(tier, cfg.decider.onError);
-    reasons.push(`Jev failed (${jev.error}). Fail closed: tier \`${names[cfg.decider.onError]}\` (\`decider.on_error\`).`);
-  } else {
-    decision.model = jev.model;
-    decision.inputTokens = jev.inputTokens;
-    const jevTier = pickTier(jev.tierProbabilities);
-    const probs = jev.tierProbabilities.map((p, i) => `${names[i]} ${fmt(p)}`).join(" \xB7 ");
-    reasons.push(`Jev: \`${names[jevTier]}\` (${probs}).`);
-    if (omittedDiffs > 0) reasons.push(`Jev did not see the diffs of ${omittedDiffs} files (size limit or binary).`);
-    tier = Math.max(tier, jevTier);
-  }
-  let required2 = cfg.tiers[tier]?.approvals ?? 0;
-  if (cfg.requireHumanForAgentPrs && authorIsBot) {
-    required2 = Math.max(required2, 1);
-    reasons.push(`Author @${author} is a bot (agent PR): at least 1 human approval.`);
-  }
-  decision.tier = tier;
-  decision.tierName = names[tier] ?? "";
-  decision.required = required2;
-  return decision;
-}
-
-// src/core/comment.ts
-var MARKER_RE = /<!-- risk-gate:decision ([A-Za-z0-9+/=]+) -->/;
-var hasMarker = (body) => MARKER_RE.test(body);
-function parseDecision(body) {
-  const match = MARKER_RE.exec(body);
-  if (!match?.[1]) return null;
-  try {
-    const d = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
-    const valid = d.v === DECISION_VERSION && typeof d.sha === "string" && typeof d.configHash === "string" && typeof d.tier === "number" && typeof d.tierName === "string" && typeof d.required === "number" && Array.isArray(d.reasons);
-    return valid ? d : null;
-  } catch {
-    return null;
-  }
-}
-function renderComment(d, mode) {
-  const marker = `<!-- risk-gate:decision ${Buffer.from(JSON.stringify(d)).toString("base64")} -->`;
+// src/core/summary.ts
+function renderSummary(d, gate, mode) {
   const approvals = d.required === 1 ? "1 human approval" : `${d.required} human approvals`;
+  const approvers = gate.approvers.length ? gate.approvers.map((a) => `@${a}`).join(", ") : "none yet";
   const footer = [
     `commit ${d.sha.slice(0, 7)}`,
     d.model ? `model ${d.model}` : "",
@@ -53561,21 +53507,21 @@ function renderComment(d, mode) {
     `config ${d.configHash.slice(0, 7)}`
   ].filter(Boolean);
   return [
-    marker,
     `### Risk gate: \`${d.tierName}\` \xB7 ${approvals} required`,
     "",
     ...mode === "shadow" ? ["> Shadow mode: this check does not block the merge.", ""] : [],
+    `**Status:** ${gate.state} (${gate.description})`,
+    "",
     ...d.reasons.map((r) => `- ${r}`),
+    `- Valid approvals on this commit: ${approvers}.`,
     "",
-    "The `risk-gate` status shows the approval count. Only approvals on the latest commit count.",
-    "",
-    `<sub>${footer.join(" \xB7 ")}</sub>`
+    `<sub>${footer.join(" \xB7 ")}</sub>`,
+    ""
   ].join("\n");
 }
 
 // src/github.ts
 var STATUS_CONTEXT = "risk-gate";
-var COMMENT_AUTHOR = "github-actions[bot]";
 var httpStatus = (e) => e.status;
 function createGitHubPort(token, owner, repo) {
   const octokit = getOctokit(token);
@@ -53630,19 +53576,6 @@ function createGitHubPort(token, owner, repo) {
         if (httpStatus(e) === 404) return false;
         throw e;
       }
-    },
-    async findDecisionComment(number4) {
-      const comments = await octokit.paginate(rest.issues.listComments, { owner, repo, issue_number: number4, per_page: 100 });
-      const ours = comments.filter((c) => c.user?.login === COMMENT_AUTHOR && c.body && hasMarker(c.body)).at(-1);
-      return ours ? { id: ours.id, body: ours.body ?? "", url: ours.html_url } : null;
-    },
-    async writeDecisionComment(number4, body, id) {
-      if (id !== null) {
-        const { data: data2 } = await rest.issues.updateComment({ owner, repo, comment_id: id, body });
-        return data2.html_url;
-      }
-      const { data } = await rest.issues.createComment({ owner, repo, issue_number: number4, body });
-      return data.html_url;
     },
     async setStatus(sha, state, description, targetUrl) {
       await rest.repos.createCommitStatus({
@@ -53754,6 +53687,46 @@ function evaluateGate(input2) {
     approvers,
     changesRequestedBy
   };
+}
+
+// src/core/decide.ts
+var fmt = (n) => n.toFixed(2);
+function pickTier(probabilities) {
+  let best = 0;
+  probabilities.forEach((p, i) => {
+    if (p >= (probabilities[best] ?? 0)) best = i;
+  });
+  return best;
+}
+function decide({ cfg, rules, jev, author, authorIsBot, sha, omittedDiffs = 0 }) {
+  const names = cfg.tiers.map((t) => t.name);
+  const reasons = rules.hits.map(
+    (hit) => `Rule **${hit.label}** matched ${hit.evidence}: min tier \`${names[hit.minTier]}\`.`
+  );
+  const decision = { sha, configHash: cfg.hash, tier: 0, tierName: "", required: 0, reasons };
+  let tier = rules.floor;
+  if ("error" in jev) {
+    decision.error = jev.error;
+    tier = Math.max(tier, cfg.decider.onError);
+    reasons.push(`Jev failed (${jev.error}). Fail closed: tier \`${names[cfg.decider.onError]}\` (\`decider.on_error\`).`);
+  } else {
+    decision.model = jev.model;
+    decision.inputTokens = jev.inputTokens;
+    const jevTier = pickTier(jev.tierProbabilities);
+    const probs = jev.tierProbabilities.map((p, i) => `${names[i]} ${fmt(p)}`).join(" \xB7 ");
+    reasons.push(`Jev: \`${names[jevTier]}\` (${probs}).`);
+    if (omittedDiffs > 0) reasons.push(`Jev did not see the diffs of ${omittedDiffs} files (size limit or binary).`);
+    tier = Math.max(tier, jevTier);
+  }
+  let required2 = cfg.tiers[tier]?.approvals ?? 0;
+  if (cfg.requireHumanForAgentPrs && authorIsBot) {
+    required2 = Math.max(required2, 1);
+    reasons.push(`Author @${author} is a bot (agent PR): at least 1 human approval.`);
+  }
+  decision.tier = tier;
+  decision.tierName = names[tier] ?? "";
+  decision.required = required2;
+  return decision;
 }
 
 // src/core/rules.ts
@@ -53869,32 +53842,21 @@ async function run(inputs, deps) {
     await gh.setStatus(pr.headSha, "error", "Invalid risk-gate config. See the job log.", inputs.runUrl);
     throw e;
   }
-  const comment = await gh.findDecisionComment(pr.number);
-  const cachedDecision = comment ? parseDecision(comment.body) : null;
-  let decision;
-  let commentUrl = comment?.url;
-  const cached2 = cachedDecision?.sha === pr.headSha && cachedDecision.configHash === cfg.hash;
-  if (cached2) {
-    decision = cachedDecision;
-    deps.log(`Reusing the decision for ${pr.headSha}: ${decision.tierName}, ${decision.required} approvals.`);
-  } else {
-    const files = await gh.listFiles(pr.number);
-    const rules = evaluateRules(cfg, files, pr.author, inputs.configPath);
-    const { jev, omittedDiffs } = await classify(cfg, files, rules, inputs, deps);
-    if ("error" in jev) deps.warn(`Jev failed, so the gate fails closed: ${jev.error}`);
-    decision = decide({ cfg, rules, jev, author: pr.author, authorIsBot: pr.authorIsBot, sha: pr.headSha, omittedDiffs });
-    commentUrl = await gh.writeDecisionComment(pr.number, renderComment(decision, cfg.mode), comment?.id ?? null);
-    deps.log(`New decision for ${pr.headSha}: ${decision.tierName}, ${decision.required} approvals.`);
-  }
+  const files = await gh.listFiles(pr.number);
+  const rules = evaluateRules(cfg, files, pr.author, inputs.configPath);
+  const { jev, omittedDiffs } = await classify(cfg, files, rules, inputs, deps);
+  if ("error" in jev) deps.warn(`Jev failed, so the gate fails closed: ${jev.error}`);
+  const decision = decide({ cfg, rules, jev, author: pr.author, authorIsBot: pr.authorIsBot, sha: pr.headSha, omittedDiffs });
+  deps.log(`Decision for ${pr.headSha}: ${decision.tierName}, ${decision.required} approvals.`);
   const latest = latestReviews(await gh.listReviews(pr.number));
   const writers = /* @__PURE__ */ new Set();
   for (const [key, review] of latest) {
     if (!review.isBot && review.state !== "DISMISSED" && await gh.hasWriteAccess(review.login)) writers.add(key);
   }
   const gate = evaluateGate({ decision, latest, headSha: pr.headSha, author: pr.author, writers, mode: cfg.mode });
-  await gh.setStatus(pr.headSha, gate.state, gate.description, commentUrl ?? inputs.runUrl);
+  await gh.setStatus(pr.headSha, gate.state, gate.description, inputs.runUrl);
   deps.log(`Status ${gate.state}: ${gate.description}`);
-  return { decision, gate, cached: cached2, commentUrl };
+  return { decision, gate, mode: cfg.mode };
 }
 async function classify(cfg, files, rules, inputs, deps) {
   if (!inputs.apiKey) return { jev: { error: "no api-key input" }, omittedDiffs: 0 };
@@ -53943,16 +53905,12 @@ async function main() {
     notice(result.skipped);
     return;
   }
-  const { decision, gate } = result;
-  if (!decision || !gate) return;
+  const { decision, gate, mode } = result;
+  if (!decision || !gate || !mode) return;
   setOutput("tier", decision.tierName);
   setOutput("required-approvals", decision.required);
   setOutput("approvals", gate.approvers.length);
   setOutput("state", gate.state);
-  setOutput("cached", result.cached ?? false);
-  await summary.addRaw(renderComment(decision, "enforce")).addRaw(`
-
-**Status:** ${gate.state} (${gate.description})
-`).write();
+  await summary.addRaw(renderSummary(decision, gate, mode)).write();
 }
 main().catch((e) => setFailed(e instanceof Error ? e.message : String(e)));

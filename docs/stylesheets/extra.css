@@ -274,21 +274,21 @@
   margin: 0.3rem 0.3rem 0;
 }
 
-/* A GitHub-like PR comment, drawn with lines only. */
-.rg-comment {
+/* The status and its job summary, drawn with lines only. */
+.rg-summary {
   border: 1px dashed var(--rg-rule);
   margin: 1.5em 0;
 }
-.rg-comment__head {
+.rg-summary__head {
   padding: 0.4rem 0.8rem;
   font-size: 0.65rem;
   color: var(--md-default-fg-color--light);
   border-bottom: 1px dashed var(--rg-rule);
 }
-.rg-comment__body {
+.rg-summary__body {
   padding: 0 0.9rem 0.2rem;
 }
-.md-typeset .rg-comment__body h4 {
+.md-typeset .rg-summary__body h4 {
   margin-top: 0.8em;
 }
 

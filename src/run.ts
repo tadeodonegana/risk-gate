@@ -1,6 +1,5 @@
 import { loadConfig, type Config } from './config.ts';
 import { evaluateGate, latestReviews, type GateResult } from './core/approvals.ts';
-import { parseDecision, renderComment } from './core/comment.ts';
 import { decide, type Decision, type JevAnswer, type JevOutcome } from './core/decide.ts';
 import { evaluateRules, type ChangedFile, type RulesResult } from './core/rules.ts';
 import { buildState } from './core/state.ts';
@@ -13,7 +12,7 @@ export interface RunInputs {
   configPath: string;
   apiUrl: string;
   apiKey: string;
-  /** Link for statuses that have no comment yet. */
+  /** The workflow run. The "Details" link of the status opens it. */
   runUrl?: string;
 }
 
@@ -28,14 +27,12 @@ export interface RunResult {
   skipped?: string;
   decision?: Decision;
   gate?: GateResult;
-  /** True when the decision came from the PR comment and Jev was not called. */
-  cached?: boolean;
-  commentUrl?: string;
+  mode?: 'enforce' | 'shadow';
 }
 
 /**
- * One gate run. On a new commit (or a config change) it decides the tier and writes the comment.
- * On other events it reuses that decision. Then it counts the approvals and sets the status.
+ * One gate run, on every event: read the config, decide the tier (rules and Jev),
+ * count the valid approvals and set the risk-gate status. Nothing is cached between runs.
  */
 export async function run(inputs: RunInputs, deps: RunDeps): Promise<RunResult> {
   const { gh } = deps;
@@ -62,24 +59,12 @@ export async function run(inputs: RunInputs, deps: RunDeps): Promise<RunResult> 
     throw e;
   }
 
-  const comment = await gh.findDecisionComment(pr.number);
-  const cachedDecision = comment ? parseDecision(comment.body) : null;
-  let decision: Decision;
-  let commentUrl = comment?.url;
-  const cached = cachedDecision?.sha === pr.headSha && cachedDecision.configHash === cfg.hash;
-
-  if (cached) {
-    decision = cachedDecision;
-    deps.log(`Reusing the decision for ${pr.headSha}: ${decision.tierName}, ${decision.required} approvals.`);
-  } else {
-    const files = await gh.listFiles(pr.number);
-    const rules = evaluateRules(cfg, files, pr.author, inputs.configPath);
-    const { jev, omittedDiffs } = await classify(cfg, files, rules, inputs, deps);
-    if ('error' in jev) deps.warn(`Jev failed, so the gate fails closed: ${jev.error}`);
-    decision = decide({ cfg, rules, jev, author: pr.author, authorIsBot: pr.authorIsBot, sha: pr.headSha, omittedDiffs });
-    commentUrl = await gh.writeDecisionComment(pr.number, renderComment(decision, cfg.mode), comment?.id ?? null);
-    deps.log(`New decision for ${pr.headSha}: ${decision.tierName}, ${decision.required} approvals.`);
-  }
+  const files = await gh.listFiles(pr.number);
+  const rules = evaluateRules(cfg, files, pr.author, inputs.configPath);
+  const { jev, omittedDiffs } = await classify(cfg, files, rules, inputs, deps);
+  if ('error' in jev) deps.warn(`Jev failed, so the gate fails closed: ${jev.error}`);
+  const decision = decide({ cfg, rules, jev, author: pr.author, authorIsBot: pr.authorIsBot, sha: pr.headSha, omittedDiffs });
+  deps.log(`Decision for ${pr.headSha}: ${decision.tierName}, ${decision.required} approvals.`);
 
   const latest = latestReviews(await gh.listReviews(pr.number));
   const writers = new Set<string>();
@@ -87,9 +72,9 @@ export async function run(inputs: RunInputs, deps: RunDeps): Promise<RunResult> 
     if (!review.isBot && review.state !== 'DISMISSED' && (await gh.hasWriteAccess(review.login))) writers.add(key);
   }
   const gate = evaluateGate({ decision, latest, headSha: pr.headSha, author: pr.author, writers, mode: cfg.mode });
-  await gh.setStatus(pr.headSha, gate.state, gate.description, commentUrl ?? inputs.runUrl);
+  await gh.setStatus(pr.headSha, gate.state, gate.description, inputs.runUrl);
   deps.log(`Status ${gate.state}: ${gate.description}`);
-  return { decision, gate, cached, commentUrl };
+  return { decision, gate, mode: cfg.mode };
 }
 
 async function classify(

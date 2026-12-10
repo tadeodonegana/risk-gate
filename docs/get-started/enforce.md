@@ -6,10 +6,10 @@ Roll out risk-gate in two steps: watch first in shadow mode, then enforce.
 
 With `mode: shadow`, risk-gate does everything except block:
 
-- it writes the decision comment on each PR,
+- it decides the tier and writes the explanation to the job summary of each run,
 - it sets the `risk-gate` status, but always to `success`. The description starts with `shadow ·` and shows the real count, for example `shadow · high: 0/2 approvals`.
 
-Keep shadow mode for one or two weeks. Read the comments on real PRs and ask:
+Keep shadow mode for one or two weeks. On real PRs, open **Details** on the `risk-gate` status and ask:
 
 - Do the tiers match what your reviewers think?
 - Is a tier description too wide or too narrow? Jev reads the descriptions, so a better description gives better tiers.
@@ -29,8 +29,7 @@ To cover all the repositories of an organization, use an organization ruleset an
 
 ## What a PR author sees
 
-- A comment that gives the tier, the number of approvals and the reasons. risk-gate updates the same comment on each new commit.
-- The `risk-gate` status in the checks list:
+The `risk-gate` status in the checks list. Its **Details** link opens the workflow run, where the job summary gives the reasons.
 
 | Status | Example description | Meaning |
 |---|---|---|

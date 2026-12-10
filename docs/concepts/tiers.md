@@ -63,11 +63,11 @@ The final tier is the higher of the rule tier and the Jev tier. So Jev can find 
 
 ### Cost
 
-Jev 1.14 on OpenRouter costs US$0.042 per million input tokens, and output tokens are free. A PR with a 30 KB diff uses about 8,000 tokens: about US$0.0003 per commit. Reviews reuse the decision and cost nothing.
+Jev 1.14 on OpenRouter costs US$0.042 per million input tokens, and output tokens are free. A PR with a 30 KB diff uses about 8,000 tokens: about US$0.0003 per run. risk-gate runs on each new commit and on each review.
 
 ## When Jev fails
 
-If risk-gate has no API key, or the API returns an error, a refusal or an answer without the score, risk-gate **fails closed**: it uses the `decider.on_error` tier (the highest tier by default). The comment shows the error, and the job log shows a warning.
+If risk-gate has no API key, or the API returns an error, a refusal or an answer without the score, risk-gate **fails closed**: it uses the `decider.on_error` tier (the highest tier by default). The job summary shows the error, and the job log shows a warning. The next run tries Jev again.
 
 ## Example
 

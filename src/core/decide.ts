@@ -1,9 +1,6 @@
 import type { Config } from '../config.ts';
 import type { RulesResult } from './rules.ts';
 
-/** Change this when the Decision shape changes. Old cached decisions are then ignored. */
-export const DECISION_VERSION = 1;
-
 export interface JevAnswer {
   model: string;
   /** Probability of each tier, lowest tier first. */
@@ -15,13 +12,12 @@ export interface JevAnswer {
 export type JevOutcome = JevAnswer | { error: string };
 
 export interface Decision {
-  v: number;
   sha: string;
   configHash: string;
   tier: number;
   tierName: string;
   required: number;
-  /** Markdown lines for the PR comment. */
+  /** Markdown lines for the job summary. */
   reasons: string[];
   model?: string;
   inputTokens?: number;
@@ -56,7 +52,7 @@ export function decide({ cfg, rules, jev, author, authorIsBot, sha, omittedDiffs
   const reasons = rules.hits.map(
     (hit) => `Rule **${hit.label}** matched ${hit.evidence}: min tier \`${names[hit.minTier]}\`.`,
   );
-  const decision: Decision = { v: DECISION_VERSION, sha, configHash: cfg.hash, tier: 0, tierName: '', required: 0, reasons };
+  const decision: Decision = { sha, configHash: cfg.hash, tier: 0, tierName: '', required: 0, reasons };
   let tier = rules.floor;
 
   if ('error' in jev) {

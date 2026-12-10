@@ -47,7 +47,7 @@ The first line gives you autocomplete and validation in editors that support the
 
 Write the tiers from the lowest risk to the highest risk. Each tier has:
 
-- a `name` that you use in rules and that people see in the PR comment,
+- a `name` that you use in rules and that people see in the status,
 - a `description`. **Jev reads this text** to decide the tier, so describe the kind of change, and write it in English (Jev is most accurate in English),
 - the number of human `approvals` that a PR of this tier needs.
 

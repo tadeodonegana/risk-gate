@@ -23,7 +23,7 @@ const tierSchema = z.strictObject({
 
 const ruleSchema = z
   .strictObject({
-    name: z.string().min(1).optional().describe('A label for the PR comment.'),
+    name: z.string().min(1).optional().describe('A label for the job summary.'),
     paths: z
       .array(z.string().min(1))
       .min(1)
@@ -51,7 +51,7 @@ export const configSchema = z
     mode: z
       .enum(['enforce', 'shadow'])
       .default('enforce')
-      .describe('shadow: comment only, the status is always success.'),
+      .describe('shadow: report only, the status is always success.'),
     tiers: z
       .array(tierSchema)
       .min(2)
