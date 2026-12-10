@@ -5,10 +5,10 @@
 | Path | Contents |
 |---|---|
 | `action.yml` | The action definition: inputs, outputs and the `node24` runtime. |
-| `src/core/` | Pure logic: rules, the Jev input, the decision, the approvals and the comment. No network calls. |
+| `src/core/` | Pure logic: rules, the Jev input, the decision, the approvals and the job summary. No network calls. |
 | `src/jev.ts` | The client for the System One API. |
 | `src/github.ts` | The only file that calls the GitHub API. |
-| `src/run.ts` | One run: config, cache, rules, Jev, comment, approvals and status. |
+| `src/run.ts` | One run: config, rules, Jev, approvals and status. |
 | `src/main.ts` | The entry point. |
 | `dist/index.js` | The bundle that GitHub runs. It is committed. |
 | `schema/` | The JSON Schema, generated from `src/config.ts`. |

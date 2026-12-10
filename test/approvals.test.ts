@@ -3,7 +3,7 @@ import { evaluateGate, latestReviews, type GateInput, type Review } from '../src
 import type { Decision } from '../src/core/decide.ts';
 
 const HEAD = 'head-sha';
-const decision: Decision = { v: 1, sha: HEAD, configHash: 'h', tier: 2, tierName: 'high', required: 2, reasons: [] };
+const decision: Decision = { sha: HEAD, configHash: 'h', tier: 2, tierName: 'high', required: 2, reasons: [] };
 const review = (login: string, state = 'APPROVED', commitId = HEAD, isBot = false): Review => ({ login, state, commitId, isBot });
 
 const gate = (reviews: Review[], over: Partial<GateInput> = {}) =>

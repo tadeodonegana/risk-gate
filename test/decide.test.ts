@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDecision, renderComment } from '../src/core/comment.ts';
+import { renderSummary } from '../src/core/summary.ts';
 import { decide, pickTier, type DecideInput, type JevAnswer } from '../src/core/decide.ts';
 import { evaluateRules, type RulesResult } from '../src/core/rules.ts';
 import { config, file } from './fixtures.ts';
@@ -63,20 +63,24 @@ describe('decide', () => {
   });
 });
 
-describe('decision comment', () => {
-  it('stores the decision in a marker that parses back', () => {
+describe('job summary', () => {
+  const gate = { state: 'pending' as const, description: 'high: 1/2 approvals', approvers: ['alice'], changesRequestedBy: [] };
+
+  it('explains the tier, the status, the reasons and the approvals', () => {
     const d = decide(input({ jev: jev([0.1, 0.2, 0.6, 0.1]) }));
-    const body = renderComment(d, 'shadow');
-    expect(body).toMatch(/^<!-- risk-gate:decision [A-Za-z0-9+/=]+ -->/);
-    expect(body).toContain('### Risk gate: `high` · 2 human approvals required');
-    expect(body).toContain('Shadow mode');
-    expect(parseDecision(body)).toEqual(d);
+    const md = renderSummary(d, gate, 'enforce');
+    expect(md).toContain('### Risk gate: `high` · 2 human approvals required');
+    expect(md).toContain('**Status:** pending (high: 1/2 approvals)');
+    expect(md).toContain('- Jev: `high` (low 0.10 · medium 0.20 · high 0.60 · critical 0.10).');
+    expect(md).toContain('- Valid approvals on this commit: @alice.');
+    expect(md).toContain('model typesafe/jev-1.14');
+    expect(md).not.toContain('Shadow mode');
   });
 
-  it('ignores broken or old markers', () => {
-    expect(parseDecision('no marker')).toBeNull();
-    expect(parseDecision('<!-- risk-gate:decision bm90IGpzb24= -->')).toBeNull();
-    const old = Buffer.from(JSON.stringify({ v: 0, sha: 'x' })).toString('base64');
-    expect(parseDecision(`<!-- risk-gate:decision ${old} -->`)).toBeNull();
+  it('marks shadow mode and says when nobody approved yet', () => {
+    const d = decide(input({}));
+    const md = renderSummary(d, { ...gate, approvers: [] }, 'shadow');
+    expect(md).toContain('Shadow mode: this check does not block the merge.');
+    expect(md).toContain('- Valid approvals on this commit: none yet.');
   });
 });

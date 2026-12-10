@@ -1,37 +1,28 @@
 # How a run works
 
-risk-gate runs on two kinds of events:
+risk-gate is one CI check. It runs on two kinds of events, and each run does the full work:
 
-- **A new commit**, or a PR that opens: `pull_request_target`. risk-gate decides the tier.
-- **A review** that someone submits or dismisses: `pull_request_review`. risk-gate reuses the decision and only counts the approvals again.
+- **A new commit**, or a PR that opens: `pull_request_target`.
+- **A review** that someone submits or dismisses: `pull_request_review`.
 
 ```mermaid
 flowchart TD
   E["Pull request event"] --> P["Read the PR"]
   P --> C["Read the config from the base branch"]
-  C --> Q{"Saved decision for this commit?"}
-  Q -- "yes" --> A["Count the approvals"]
-  Q -- "no" --> R["Rules: minimum tier"]
+  C --> R["Rules: minimum tier"]
   R --> J["Jev: tier probabilities"]
   J --> D["Final tier = max(rules, Jev)"]
-  D --> W["Write the PR comment"]
-  W --> A
+  D --> A["Count the approvals"]
   A --> S["Set the risk-gate status"]
 ```
 
-## The decision cache
+## Each run decides again
 
-risk-gate stores each decision in a hidden marker inside its PR comment. A later run reuses that decision when two things did not change:
+risk-gate writes nothing to the pull request except its status, so it keeps no state between runs. Each run reads the current config, evaluates the rules, asks Jev and counts the approvals.
 
-- the head commit of the PR,
-- the config file (risk-gate compares a hash of its text).
-
-This gives two benefits:
-
-- **Cost.** A PR costs one Jev call per commit, not one per event.
-- **Stability.** The tier cannot change between two reviews of the same commit.
-
-risk-gate reads the marker only from comments by `github-actions[bot]`, the account of the default `GITHUB_TOKEN`. A comment that another user writes cannot change the decision.
+- **Cost.** Each run makes one Jev call: about US$0.0003 for a 30 KB diff. A PR with three commits and four reviews costs about US$0.002.
+- **Stability.** The rules give the same result every time. Jev can, in rare borderline cases, choose a different tier on a later run of the same commit. The rule tier is always the minimum.
+- **Errors.** If Jev fails on one run, the next run tries again.
 
 ## The status
 
@@ -43,19 +34,21 @@ risk-gate sets a commit status with the context `risk-gate` on the head commit o
 | `pending` | Approvals are missing, or a reviewer who counts requested changes. |
 | `error` | The config file is missing or not valid. |
 
-The status links to the decision comment.
+The **Details** link of the status opens the workflow run.
 
-## The comment
+## The job summary
 
-The comment starts with the tier and the number of approvals, then lists the reasons:
+The workflow run shows the full explanation in its job summary:
 
+- the tier, the number of approvals and the status,
 - each rule that matched, with the files or the facts that made it match,
 - the Jev tier and the probability of each tier,
 - the agent rule, when it applies,
-- the error, when Jev failed.
+- the error, when Jev failed,
+- the approvals that count on this commit.
 
 The footer shows the commit, the model, the number of input tokens and a short hash of the config.
 
-## The job summary and outputs
+## Outputs
 
-Each run also writes the decision to the job summary and sets these step outputs: `tier`, `required-approvals`, `approvals`, `state` and `cached`. See [Action inputs and outputs](../reference/action.md).
+Each run sets these step outputs: `tier`, `required-approvals`, `approvals` and `state`. See [Action inputs and outputs](../reference/action.md).

@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
 import { context } from '@actions/github';
 import { DEFAULT_CONFIG_PATH } from './config.ts';
-import { renderComment } from './core/comment.ts';
+import { renderSummary } from './core/summary.ts';
 import { createGitHubPort } from './github.ts';
 import { askJev, DEFAULT_API_URL } from './jev.ts';
 import { run } from './run.ts';
@@ -37,17 +37,13 @@ async function main(): Promise<void> {
     core.notice(result.skipped);
     return;
   }
-  const { decision, gate } = result;
-  if (!decision || !gate) return;
+  const { decision, gate, mode } = result;
+  if (!decision || !gate || !mode) return;
   core.setOutput('tier', decision.tierName);
   core.setOutput('required-approvals', decision.required);
   core.setOutput('approvals', gate.approvers.length);
   core.setOutput('state', gate.state);
-  core.setOutput('cached', result.cached ?? false);
-  await core.summary
-    .addRaw(renderComment(decision, 'enforce'))
-    .addRaw(`\n\n**Status:** ${gate.state} (${gate.description})\n`)
-    .write();
+  await core.summary.addRaw(renderSummary(decision, gate, mode)).write();
 }
 
 main().catch((e: unknown) => core.setFailed(e instanceof Error ? e.message : String(e)));

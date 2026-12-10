@@ -1,11 +1,8 @@
 import { getOctokit } from '@actions/github';
 import type { Review } from './core/approvals.ts';
-import { hasMarker } from './core/comment.ts';
 import type { ChangedFile } from './core/rules.ts';
 
 export const STATUS_CONTEXT = 'risk-gate';
-/** The decision cache is trusted only from comments by this account (the default GITHUB_TOKEN). */
-export const COMMENT_AUTHOR = 'github-actions[bot]';
 
 export interface PullRequest {
   number: number;
@@ -27,9 +24,6 @@ export interface GitHubPort {
   listFiles(number: number): Promise<ChangedFile[]>;
   listReviews(number: number): Promise<Review[]>;
   hasWriteAccess(login: string): Promise<boolean>;
-  findDecisionComment(number: number): Promise<{ id: number; body: string; url: string } | null>;
-  /** Updates the comment when id is set, else creates one. Returns the comment URL. */
-  writeDecisionComment(number: number, body: string, id: number | null): Promise<string>;
   setStatus(sha: string, state: StatusState, description: string, targetUrl?: string): Promise<void>;
 }
 
@@ -93,21 +87,6 @@ export function createGitHubPort(token: string, owner: string, repo: string): Gi
         if (httpStatus(e) === 404) return false;
         throw e;
       }
-    },
-
-    async findDecisionComment(number) {
-      const comments = await octokit.paginate(rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 });
-      const ours = comments.filter((c) => c.user?.login === COMMENT_AUTHOR && c.body && hasMarker(c.body)).at(-1);
-      return ours ? { id: ours.id, body: ours.body ?? '', url: ours.html_url } : null;
-    },
-
-    async writeDecisionComment(number, body, id) {
-      if (id !== null) {
-        const { data } = await rest.issues.updateComment({ owner, repo, comment_id: id, body });
-        return data.html_url;
-      }
-      const { data } = await rest.issues.createComment({ owner, repo, issue_number: number, body });
-      return data.html_url;
     },
 
     async setStatus(sha, state, description, targetUrl) {
