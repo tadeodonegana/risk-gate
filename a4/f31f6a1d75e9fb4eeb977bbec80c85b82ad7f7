@@ -1,0 +1,65 @@
+docs/reference/configuration.md
+  s_9f78db66551b86::t_7efbc495183e55 11,29
+src/run.ts
+  s_9f78db66551b86::t_ab539d87784ab0 15,30,34-35,62-67,75,77
+action.yml
+  s_9f78db66551b86::t_1e5195fb4a4a7d 20
+src/core/summary.ts
+  s_9f78db66551b86::t_ab539d87784ab0 1-2,4-5,7,18,20-21,24
+examples/workflow.yml
+  s_9f78db66551b86::t_1e5195fb4a4a7d 15
+docs/concepts/how-it-works.md
+  s_9f78db66551b86::t_b3b7f24eb0397f 3,5-6,12,15,19,21,23-25,37,39,41,43,47-48,52,54
+src/config.ts
+  s_9f78db66551b86::t_ab539d87784ab0 26,54
+docs/get-started/enforce.md
+  s_9f78db66551b86::t_7efbc495183e55 9,12,32
+docs/security.md
+  s_9f78db66551b86::t_7efbc495183e55 23,32
+test/run.test.ts
+  s_9f78db66551b86::t_e6d41e0e3d0ade 17,24-25,35-36,43,53-54,56,63-64,71,74,77-79,82-84,86,89-90,92-94,96-97,107,110,112,114,117-120,127-129
+docs/get-started/install.md
+  s_9f78db66551b86::t_7efbc495183e55 47,66,69,72,75
+schema/risk-gate.schema.json
+  ai_agent 7,53
+test/decide.test.ts
+  s_9f78db66551b86::t_e6d41e0e3d0ade 2,66-69,71-77,80-84
+docs/reference/action.md
+  s_9f78db66551b86::t_7efbc495183e55 11,20,51
+docs/concepts/tiers.md
+  s_9f78db66551b86::t_7efbc495183e55 66,70
+docs/stylesheets/extra.css
+  ai_agent 277-278,282,288,291
+docs/get-started/configure.md
+  s_9f78db66551b86::t_7efbc495183e55 50
+test/approvals.test.ts
+  s_9f78db66551b86::t_e6d41e0e3d0ade 6
+src/core/decide.ts
+  s_9f78db66551b86::t_ab539d87784ab0 20,55
+docs/development.md
+  s_9f78db66551b86::t_7efbc495183e55 8,11
+src/main.ts
+  s_9f78db66551b86::t_1e5195fb4a4a7d 4,40-41,46
+docs/index.md
+  ai_agent 54-56
+  s_9f78db66551b86::t_7efbc495183e55 50,60-61,64,109
+README.md
+  s_9f78db66551b86::t_7efbc495183e55 28,67,86,95,115
+  s_9f78db66551b86::t_3f479ede3c3fab 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a4f31f6a1d75e9fb4eeb977bbec80c85b82ad7f7",
+  "prompts": {},
+  "sessions": {
+    "s_9f78db66551b86": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93b4e955-91fc-4744-847c-cc96acbe3fcc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tadeo Donegana Braunschweig <tadeo@thetaste.ai>"
+    }
+  }
+}
