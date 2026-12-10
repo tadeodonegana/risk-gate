@@ -34,7 +34,7 @@ const jevAnswer: JevAnswer = {
 
 const RUN_URL = 'https://github.com/o/r/actions/runs/42';
 
-const inputs = (eventName = 'pull_request_target'): RunInputs => ({
+const inputs = (eventName = 'pull_request'): RunInputs => ({
   prNumber: 7,
   eventName,
   configPath: '.github/risk-gate.yml',
@@ -129,10 +129,21 @@ describe('run', () => {
     ]);
   });
 
-  it('skips review events on fork PRs (read-only token)', async () => {
+  it('skips fork PRs on pull_request and pull_request_review (no secrets, read-only token)', async () => {
+    const { gh, ask, deps } = setup();
+    gh.pr.isFork = true;
+    for (const event of ['pull_request', 'pull_request_review']) {
+      expect((await run(inputs(event), deps)).skipped).toMatch(/comes from a fork.*pull-requests-from-forks/);
+    }
+    expect(ask).not.toHaveBeenCalled();
+    expect(gh.statuses).toEqual([]);
+  });
+
+  it('checks fork PRs on pull_request_target', async () => {
     const { gh, deps } = setup();
     gh.pr.isFork = true;
-    expect((await run(inputs('pull_request_review'), deps)).skipped).toMatch(/fork/);
-    expect(gh.statuses).toEqual([]);
+    const result = await run(inputs('pull_request_target'), deps);
+    expect(result.skipped).toBeUndefined();
+    expect(gh.statuses.at(-1)?.state).toBe('pending');
   });
 });

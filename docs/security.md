@@ -6,7 +6,7 @@
 A pull request cannot change the rules that apply to it. A PR that changes the config file gets the highest tier, so the change itself needs the most review.
 
 **No pull request code runs.**
-The workflow uses `pull_request_target`, so PRs from forks also get the API key. risk-gate never checks out the PR. It reads the file list and the diff through the GitHub API.
+risk-gate never checks out or runs the PR code. It reads the file list and the diff through the GitHub API. With the `pull_request` event, PRs from forks do not get the API key.
 
 **Jev can only raise the tier.**
 A diff can contain text that tries to make Jev choose a low tier. The final tier is never lower than the rule tier, so put your sensitive paths in [rules](concepts/tiers.md#rules).
@@ -22,8 +22,8 @@ Approvals must be on the latest commit, from a person with write access who is n
 !!! warning "Statuses from `GITHUB_TOKEN` are not tamper-proof"
     In a pull request from a branch of the same repository, a new workflow file can also post a `risk-gate: success` status with `GITHUB_TOKEN`. The built-in rule gives such a PR the highest tier, but it cannot stop the new workflow from posting. For strict enforcement, post the status from a GitHub App and set that App as the required source of the check in the ruleset.
 
-**Review events on fork pull requests.**
-A `pull_request_review` event on a PR from a fork gets a read-only token, so risk-gate cannot update the status. After the approvals, re-run the last risk-gate job of the PR.
+**Pull requests from forks.**
+With the `pull_request` event, risk-gate skips PRs from forks, because GitHub gives them no secrets and a read-only token. To check them, use `pull_request_target` (see [Pull requests from forks](get-started/install.md#pull-requests-from-forks)).
 
 **Agent detection.**
 risk-gate detects agent PRs by the bot account type. An agent that uses a normal user account is not detected.

@@ -2,7 +2,7 @@
 
 risk-gate is one CI check. It runs on two kinds of events, and each run does the full work:
 
-- **A new commit**, or a PR that opens: `pull_request_target`.
+- **A new commit**, or a PR that opens: `pull_request`.
 - **A review** that someone submits or dismisses: `pull_request_review`.
 
 ```mermaid

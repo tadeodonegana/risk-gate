@@ -8,7 +8,7 @@
     api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-The action runs on the `node24` runtime. It needs the permissions `contents: read`, `pull-requests: read` and `statuses: write`, and it must run on `pull_request_target` and `pull_request_review` events. See [Install](../get-started/install.md#2-add-the-workflow) for the full workflow.
+The action runs on the `node24` runtime. It needs the permissions `contents: read`, `pull-requests: read` and `statuses: write`, and it must run on `pull_request` (or `pull_request_target`) and `pull_request_review` events. See [Install](../get-started/install.md#2-add-the-workflow) for the full workflow.
 
 ## Inputs
 

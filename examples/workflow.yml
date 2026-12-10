@@ -3,9 +3,9 @@
 name: risk-gate
 
 on:
-  # pull_request_target gives the API key to PRs from forks too.
-  # risk-gate never checks out or runs the PR code. It reads the diff through the API.
-  pull_request_target:
+  # PRs from forks get no secrets with pull_request, so risk-gate skips them.
+  # To check fork PRs, see https://risk-gate.readthedocs.io/en/latest/get-started/install/#pull-requests-from-forks
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, dismissed]
