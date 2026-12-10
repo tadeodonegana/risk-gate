@@ -38,10 +38,10 @@ export async function run(inputs: RunInputs, deps: RunDeps): Promise<RunResult> 
   const { gh } = deps;
   const pr = await gh.getPull(inputs.prNumber);
 
-  if (inputs.eventName === 'pull_request_review' && pr.isFork) {
+  // Only pull_request_target gives fork PRs the secrets and a token that can set the status.
+  if (pr.isFork && inputs.eventName !== 'pull_request_target') {
     return {
-      skipped:
-        'A review event on a fork PR gets a read-only token, so the status cannot change. Re-run the last risk-gate job of this PR to count the approvals.',
+      skipped: `This PR comes from a fork. GitHub gives the ${inputs.eventName} event no secrets and a read-only token for fork PRs, so risk-gate cannot run. See https://risk-gate.readthedocs.io/en/latest/get-started/install/#pull-requests-from-forks`,
     };
   }
 

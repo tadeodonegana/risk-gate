@@ -88,10 +88,10 @@ Outputs: `tier`, `required-approvals`, `approvals`, `state`.
 ## Security model and limits
 
 - **The config comes from the base branch.** A PR cannot change the rules that apply to it. A PR that changes the config gets the highest tier.
-- **No PR code runs.** The workflow uses `pull_request_target`, so fork PRs also get the API key. risk-gate never checks out the PR. It reads the diff through the API.
+- **No PR code runs.** risk-gate never checks out the PR. It reads the diff through the API.
 - **Prompt injection.** The diff can contain text that asks Jev for a low tier. Jev can only raise the tier above the rules, so put your sensitive paths in `rules`.
 - **Statuses from `GITHUB_TOKEN` are not tamper-proof.** In a same-repository PR, a new workflow file can also post `risk-gate: success` with `GITHUB_TOKEN`. The built-in rule makes such a PR critical, but it cannot stop that workflow from posting. For strict enforcement, post the status from a GitHub App and set that App as the required source of the check in the ruleset.
-- **Fork PRs:** a review event on a fork PR gets a read-only token, so risk-gate cannot update the status. After the approvals, re-run the last risk-gate job of the PR.
+- **Fork PRs:** with `pull_request`, GitHub gives fork PRs no secrets and a read-only token, so risk-gate skips them. To check them, use `pull_request_target`; on public repos an admin must allow it with an Actions event policy (GitHub blocks it by default since December 2, 2026).
 - **Jev gives no text.** The job summary shows the tier probabilities, not an explanation.
 
 ## Cost

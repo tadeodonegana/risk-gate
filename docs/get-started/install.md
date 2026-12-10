@@ -35,9 +35,7 @@ Create `.github/workflows/risk-gate.yml`:
 name: risk-gate
 
 on:
-  # pull_request_target also gives the API key to fork PRs.
-  # risk-gate never checks out or runs PR code: it reads the diff via the API.
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, dismissed]
@@ -62,7 +60,7 @@ jobs:
 
 What each part does:
 
-`pull_request_target`
+`pull_request`
 :   Runs when a PR opens or gets a new commit.
 
 `pull_request_review`
@@ -74,12 +72,22 @@ What each part does:
 `concurrency`
 :   Runs one job at a time per PR, so an older run cannot overwrite the status of a newer one.
 
-!!! warning "Put the workflow on the default branch first"
-    `pull_request_target` uses the workflow file from the base branch, not from the PR. Merge the workflow and the config file into your default branch before you test with a pull request.
+!!! warning "Put the config on the default branch first"
+    risk-gate reads `.github/risk-gate.yml` from the base branch of the PR, not from the PR. Merge the config file into your default branch before you test with a pull request.
 
 !!! tip "Pin the version"
     `@v1` follows the latest `v1.x` release. For the strongest supply-chain protection, pin the full commit SHA of a release and keep the version in a comment: `uses: tadeodonegana/risk-gate@<commit-sha> # v1.0.0`.
 
 If your organization allows only selected actions, an admin must add `tadeodonegana/risk-gate@*` to the allow list.
+
+## Pull requests from forks
+
+With `pull_request`, GitHub gives a PR from a fork no secrets and a read-only token. risk-gate cannot call Jev or set the status there, so it skips the run and logs a notice. If `risk-gate` is a required check, a maintainer must merge such a PR with a ruleset bypass.
+
+If your repository gets many PRs from forks, use `pull_request_target` instead of `pull_request` in the workflow:
+
+- It runs the workflow from the base branch, with the secrets, so risk-gate can check fork PRs. risk-gate never checks out or runs the PR code: it reads the diff through the GitHub API.
+- On **public** repositories, GitHub blocks `pull_request_target` by default since December 2, 2026. An admin must allow it with an [Actions event policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target). Private and internal repositories are not affected.
+- A review on a fork PR still gets a read-only token. After the approvals, re-run the last risk-gate job of the PR.
 
 Next: [Configure](configure.md).
